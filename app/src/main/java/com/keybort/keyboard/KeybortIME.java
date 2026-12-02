@@ -12,6 +12,7 @@ import android.view.inputmethod.InputConnection;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import java.util.Locale;
 
 public class KeybortIME extends InputMethodService {
 
@@ -24,6 +25,17 @@ public class KeybortIME extends InputMethodService {
 
     private int theme = 1;
     private LinearLayout keyboard;
+    private LinearLayout suggestionRow;
+
+    private String typedWord = "";
+
+    private final String[] words = {
+        "hello", "help", "how", "home", "good", "great",
+        "thanks", "thank", "please", "friend", "love",
+        "beautiful", "welcome", "world", "today", "tomorrow",
+        "what", "where", "when", "why", "you", "your",
+        "have", "happy", "goodbye", "morning"
+    };
 
     @Override
     public View onCreateInputView() {
@@ -53,6 +65,10 @@ public class KeybortIME extends InputMethodService {
             createSymbolKeys();
         } else {
             createLetterKeys();
+        }
+
+        if (!bengali && !symbols && !emojiMode) {
+            createSuggestionRow();
         }
 
         createBottomRow();
@@ -111,6 +127,7 @@ public class KeybortIME extends InputMethodService {
 
         toolbar(row, bengali ? "বাংলা" : "EN", () -> {
             bengali = !bengali;
+            typedWord = "";
             saveSettings();
             refresh();
         });
@@ -193,6 +210,86 @@ public class KeybortIME extends InputMethodService {
         addKeyRow(new String[]{"🎉","🌹","🌸","⭐","🌙","☀️","🙏","💯"});
     }
 
+    private void createSuggestionRow() {
+        suggestionRow = new LinearLayout(this);
+        suggestionRow.setGravity(Gravity.CENTER);
+        suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        keyboard.addView(suggestionRow);
+        updateSuggestions();
+    }
+
+    private void updateSuggestions() {
+        if (suggestionRow == null) return;
+
+        suggestionRow.removeAllViews();
+
+        String prefix = typedWord.toLowerCase(Locale.ROOT);
+
+        int count = 0;
+        for (String word : words) {
+            if (!prefix.isEmpty() && word.startsWith(prefix)) {
+                addSuggestion(word);
+                count++;
+                if (count >= 3) break;
+            }
+        }
+
+        if (count == 0) {
+            addSuggestion(typedWord.isEmpty() ? "Suggestions" : typedWord);
+        }
+    }
+
+    private void addSuggestion(String word) {
+        Button b = new Button(this);
+        b.setText(word);
+        b.setTextSize(13);
+        b.setAllCaps(false);
+        b.setTextColor(textColor());
+        b.setBackground(shape(specialBg()));
+
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(0, dp(38), 1);
+        p.setMargins(dp(3), dp(2), dp(3), dp(2));
+
+        suggestionRow.addView(b, p);
+
+        b.setOnClickListener(v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null && !typedWord.isEmpty()) {
+                ic.deleteSurroundingText(typedWord.length(), 0);
+                ic.commitText(word + " ", 1);
+                typedWord = "";
+                updateSuggestions();
+            }
+        });
+    }
+
+    private String correctWord(String input) {
+        String w = input.toLowerCase(Locale.ROOT);
+
+        String[][] corrections = {
+            {"helo", "hello"},
+            {"helllo", "hello"},
+            {"thnaks", "thanks"},
+            {"teh", "the"},
+            {"adn", "and"},
+            {"frend", "friend"},
+            {"goood", "good"},
+            {"pleese", "please"},
+            {"wrold", "world"},
+            {"becaus", "because"}
+        };
+
+        for (String[] pair : corrections) {
+            if (w.equals(pair[0])) {
+                return pair[1];
+            }
+        }
+
+        return input;
+    }
+
     private void createBottomRow() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
@@ -241,6 +338,7 @@ public class KeybortIME extends InputMethodService {
                 break;
             case "Language":
                 bengali = !bengali;
+                typedWord = "";
                 saveSettings();
                 break;
             case "Themes":
@@ -273,12 +371,23 @@ public class KeybortIME extends InputMethodService {
 
         if (key.equals("⌫")) {
             ic.deleteSurroundingText(1, 0);
+            if (!typedWord.isEmpty()) {
+                typedWord = typedWord.substring(0, typedWord.length() - 1);
+            }
+            updateSuggestions();
             return;
         }
 
-        if (shift && !bengali && key.length() == 1) {
-            key = key.toUpperCase();
-            shift = false;
+        if (key.length() == 1 && Character.isLetter(key.charAt(0))) {
+            if (shift && !bengali) {
+                key = key.toUpperCase(Locale.ROOT);
+                shift = false;
+            }
+
+            ic.commitText(key, 1);
+            typedWord += key.toLowerCase(Locale.ROOT);
+            updateSuggestions();
+            return;
         }
 
         ic.commitText(key, 1);
@@ -286,7 +395,26 @@ public class KeybortIME extends InputMethodService {
 
     private void insertText(String value) {
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(value, 1);
+        if (ic == null) return;
+
+        if (value.equals(" ") && !typedWord.isEmpty() && !bengali) {
+            String corrected = correctWord(typedWord);
+
+            if (!corrected.equals(typedWord)) {
+                ic.deleteSurroundingText(typedWord.length(), 0);
+                ic.commitText(corrected + " ", 1);
+            } else {
+                ic.commitText(" ", 1);
+            }
+
+            typedWord = "";
+            updateSuggestions();
+            return;
+        }
+
+        ic.commitText(value, 1);
+        typedWord = "";
+        updateSuggestions();
     }
 
     private void pasteClipboard() {
