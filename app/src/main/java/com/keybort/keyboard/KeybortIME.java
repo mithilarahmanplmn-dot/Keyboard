@@ -22,8 +22,9 @@ public class KeybortIME extends InputMethodService {
     private boolean emojiMode = false;
     private boolean menuOpen = false;
     private boolean numberRow = true;
-
     private int theme = 1;
+    private int emojiCategory = 0;
+
     private LinearLayout keyboard;
     private LinearLayout suggestionRow;
     private String typedWord = "";
@@ -43,6 +44,23 @@ public class KeybortIME extends InputMethodService {
         "সুন্দর","বন্ধু","পরিবার","পৃথিবী","মানুষ","শিক্ষা",
         "স্কুল","বই","পানি","খাবার","অনেক","হ্যাঁ","না",
         "কেন","কোথায়","কখন","কিভাবে","আসসালামু"
+    };
+
+    private final String[][] emojiCategories = {
+        {"😀","😁","😂","🤣","😊","😃","😄","😅","😉","😍",
+         "🥰","😘","😎","🤔","😭","😡","🥳","😴","😇","🤗"},
+        {"❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔",
+         "💕","💞","💓","💗","💖","💘","💝","💟","❣️","♥️"},
+        {"👍","👎","👏","🙌","🙏","👌","✌️","🤞","🤟","🤘",
+         "👋","✋","🫶","💪","👆","👇","👉","👈","☝️","🤝"},
+        {"🌸","🌹","🌺","🌻","🌼","🌷","💐","🌱","🌿","🍀",
+         "🌳","🌴","🌵","🍁","🍂","🍃","🌈","☀️","🌙","⭐"},
+        {"🎉","🎊","🎁","🎂","🎈","🏆","🥇","⚽","🏏","🎮",
+         "📱","💻","⌚","📷","🎵","🎧","🚗","✈️","🏠","📚"}
+    };
+
+    private final String[] emojiNames = {
+        "Smile","Hearts","Hands","Nature","Things"
     };
 
     @Override
@@ -213,9 +231,62 @@ public class KeybortIME extends InputMethodService {
     }
 
     private void createEmojiKeys() {
-        addKeyRow(new String[]{"😀","😁","😂","🤣","😊","😍","🥰","😘"});
-        addKeyRow(new String[]{"😎","🤔","😭","😡","👍","👎","❤️","🔥"});
-        addKeyRow(new String[]{"🎉","🌹","🌸","⭐","🌙","☀️","🙏","💯"});
+        LinearLayout categories = new LinearLayout(this);
+        categories.setGravity(Gravity.CENTER);
+
+        for (int i = 0; i < emojiNames.length; i++) {
+            final int index = i;
+            Button b = new Button(this);
+            b.setText(emojiNames[i]);
+            b.setTextSize(10);
+            b.setAllCaps(false);
+            b.setTextColor(textColor());
+            b.setBackground(shape(
+                emojiCategory == i ? specialBg() : keyBg()
+            ));
+
+            LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(0, dp(40), 1);
+            p.setMargins(dp(1), dp(2), dp(1), dp(2));
+            categories.addView(b, p);
+
+            b.setOnClickListener(v -> {
+                emojiCategory = index;
+                refresh();
+            });
+        }
+
+        keyboard.addView(categories);
+
+        String[] selected = emojiCategories[emojiCategory];
+
+        for (int start = 0; start < selected.length; start += 5) {
+            int end = Math.min(start + 5, selected.length);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER);
+
+            for (int j = start; j < end; j++) {
+                String emoji = selected[j];
+                Button b = new Button(this);
+                b.setText(emoji);
+                b.setTextSize(25);
+                b.setPadding(0, 0, 0, 0);
+                b.setTextColor(textColor());
+                b.setBackground(shape(keyBg()));
+
+                LinearLayout.LayoutParams p =
+                    new LinearLayout.LayoutParams(0, dp(48), 1);
+                p.setMargins(dp(2), dp(2), dp(2), dp(2));
+                row.addView(b, p);
+
+                b.setOnClickListener(v -> {
+                    InputConnection ic = getCurrentInputConnection();
+                    if (ic != null) ic.commitText(emoji, 1);
+                });
+            }
+
+            keyboard.addView(row);
+        }
     }
 
     private void createSuggestionRow() {
@@ -227,7 +298,6 @@ public class KeybortIME extends InputMethodService {
 
     private void updateSuggestions() {
         if (suggestionRow == null) return;
-
         suggestionRow.removeAllViews();
 
         String[] dictionary = bengali ? bengaliWords : englishWords;
@@ -340,7 +410,8 @@ public class KeybortIME extends InputMethodService {
     private void menuAction(String item) {
         switch (item) {
             case "Settings":
-                Toast.makeText(this, "Keyboard Settings", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Keyboard Settings",
+                    Toast.LENGTH_SHORT).show();
                 break;
             case "Language":
                 bengali = !bengali;
@@ -378,13 +449,16 @@ public class KeybortIME extends InputMethodService {
         if (key.equals("⌫")) {
             ic.deleteSurroundingText(1, 0);
             if (!typedWord.isEmpty()) {
-                typedWord = typedWord.substring(0, typedWord.length() - 1);
+                typedWord = typedWord.substring(
+                    0, typedWord.length() - 1
+                );
             }
             updateSuggestions();
             return;
         }
 
-        if (key.length() == 1 && Character.isLetter(key.charAt(0))) {
+        if (key.length() == 1 &&
+            Character.isLetter(key.charAt(0))) {
             if (shift && !bengali) {
                 key = key.toUpperCase(Locale.ROOT);
                 shift = false;
@@ -430,7 +504,8 @@ public class KeybortIME extends InputMethodService {
         if (cm != null && cm.hasPrimaryClip()) {
             ClipData clip = cm.getPrimaryClip();
             if (clip != null && clip.getItemCount() > 0) {
-                CharSequence value = clip.getItemAt(0).coerceToText(this);
+                CharSequence value =
+                    clip.getItemAt(0).coerceToText(this);
                 if (value != null) insertText(value.toString());
             }
         }
