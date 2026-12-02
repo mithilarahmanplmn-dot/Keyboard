@@ -26,15 +26,23 @@ public class KeybortIME extends InputMethodService {
     private int theme = 1;
     private LinearLayout keyboard;
     private LinearLayout suggestionRow;
-
     private String typedWord = "";
 
-    private final String[] words = {
-        "hello", "help", "how", "home", "good", "great",
-        "thanks", "thank", "please", "friend", "love",
-        "beautiful", "welcome", "world", "today", "tomorrow",
-        "what", "where", "when", "why", "you", "your",
-        "have", "happy", "goodbye", "morning"
+    private final String[] englishWords = {
+        "hello","help","happy","how","home","good","great",
+        "thanks","thank","please","friend","love","beautiful",
+        "welcome","world","today","tomorrow","what","where",
+        "when","why","you","your","have","goodbye","morning",
+        "because","computer","keyboard","phone","school"
+    };
+
+    private final String[] bengaliWords = {
+        "আমি","আমার","আমরা","আপনি","তুমি","তোমার","বাংলা",
+        "বাংলাদেশ","ভালো","ভালোবাসা","ধন্যবাদ","কেমন",
+        "আছি","আছে","করছি","করবে","যাবো","আজ","কাল",
+        "সুন্দর","বন্ধু","পরিবার","পৃথিবী","মানুষ","শিক্ষা",
+        "স্কুল","বই","পানি","খাবার","অনেক","হ্যাঁ","না",
+        "কেন","কোথায়","কখন","কিভাবে","আসসালামু"
     };
 
     @Override
@@ -67,7 +75,7 @@ public class KeybortIME extends InputMethodService {
             createLetterKeys();
         }
 
-        if (!bengali && !symbols && !emojiMode) {
+        if (!symbols && !emojiMode) {
             createSuggestionRow();
         }
 
@@ -213,8 +221,6 @@ public class KeybortIME extends InputMethodService {
     private void createSuggestionRow() {
         suggestionRow = new LinearLayout(this);
         suggestionRow.setGravity(Gravity.CENTER);
-        suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
-
         keyboard.addView(suggestionRow);
         updateSuggestions();
     }
@@ -224,19 +230,22 @@ public class KeybortIME extends InputMethodService {
 
         suggestionRow.removeAllViews();
 
+        String[] dictionary = bengali ? bengaliWords : englishWords;
         String prefix = typedWord.toLowerCase(Locale.ROOT);
-
         int count = 0;
-        for (String word : words) {
-            if (!prefix.isEmpty() && word.startsWith(prefix)) {
-                addSuggestion(word);
-                count++;
-                if (count >= 3) break;
+
+        if (!prefix.isEmpty()) {
+            for (String word : dictionary) {
+                if (word.startsWith(prefix)) {
+                    addSuggestion(word);
+                    count++;
+                    if (count >= 3) break;
+                }
             }
         }
 
         if (count == 0) {
-            addSuggestion(typedWord.isEmpty() ? "Suggestions" : typedWord);
+            addSuggestion(bengali ? "বাংলা" : "Suggestions");
         }
     }
 
@@ -269,24 +278,21 @@ public class KeybortIME extends InputMethodService {
         String w = input.toLowerCase(Locale.ROOT);
 
         String[][] corrections = {
-            {"helo", "hello"},
-            {"helllo", "hello"},
-            {"thnaks", "thanks"},
-            {"teh", "the"},
-            {"adn", "and"},
-            {"frend", "friend"},
-            {"goood", "good"},
-            {"pleese", "please"},
-            {"wrold", "world"},
-            {"becaus", "because"}
+            {"helo","hello"},
+            {"helllo","hello"},
+            {"thnaks","thanks"},
+            {"teh","the"},
+            {"adn","and"},
+            {"frend","friend"},
+            {"goood","good"},
+            {"pleese","please"},
+            {"wrold","world"},
+            {"becaus","because"}
         };
 
         for (String[] pair : corrections) {
-            if (w.equals(pair[0])) {
-                return pair[1];
-            }
+            if (w.equals(pair[0])) return pair[1];
         }
-
         return input;
     }
 
@@ -301,7 +307,7 @@ public class KeybortIME extends InputMethodService {
         });
 
         bottom(row, ",", 1, () -> insertText(","));
-        bottom(row, "English / বাংলা", 4, () -> insertText(" "));
+        bottom(row, "Space", 4, () -> insertText(" "));
         bottom(row, ".", 1, () -> insertText("."));
         bottom(row, "↵", 1, () -> insertText("\n"));
 
