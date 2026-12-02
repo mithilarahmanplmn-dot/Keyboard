@@ -1,4 +1,4 @@
-package com.keybort.keyboard;
+ackage com.keybort.keyboard;
 
 import android.inputmethodservice.InputMethodService;
 import android.content.ClipboardManager;
@@ -18,7 +18,7 @@ public class KeybortIME extends InputMethodService {
     private boolean shift = false;
     private boolean symbols = false;
     private boolean emojiMode = false;
-    private int theme = 0;
+    private int theme = 1;
 
     private final String[][] letters = {
         {"q","w","e","r","t","y","u","i","o","p"},
@@ -39,48 +39,46 @@ public class KeybortIME extends InputMethodService {
     };
 
     private int bg() {
-        if (theme == 0) return Color.WHITE;
-        if (theme == 1) return Color.rgb(18,18,18);
-        return Color.rgb(5,10,25);
+        if (theme == 0) return Color.rgb(245,247,250);
+        if (theme == 1) return Color.rgb(30,31,34);
+        return Color.rgb(8,18,38);
     }
 
     private int keyBg() {
-        if (theme == 0) return Color.rgb(235,238,243);
-        if (theme == 1) return Color.rgb(48,48,48);
-        return Color.rgb(20,31,55);
+        if (theme == 0) return Color.WHITE;
+        if (theme == 1) return Color.rgb(65,67,72);
+        return Color.rgb(22,42,72);
     }
 
     private int txt() {
-        return theme == 0 ? Color.BLACK : Color.WHITE;
+        return theme == 0 ? Color.rgb(30,35,45) : Color.WHITE;
     }
 
     private int accent() {
-        if (theme == 0) return Color.GRAY;
-        if (theme == 1) return Color.LTGRAY;
-        return Color.rgb(0,170,255);
+        if (theme == 0) return Color.rgb(210,215,225);
+        if (theme == 1) return Color.rgb(85,88,95);
+        return Color.rgb(0,150,255);
     }
 
     @Override
     public View onCreateInputView() {
         keyboard = new LinearLayout(this);
         keyboard.setOrientation(LinearLayout.VERTICAL);
-        keyboard.setPadding(5,8,5,8);
+        keyboard.setPadding(4,5,4,5);
         keyboard.setBackgroundColor(bg());
 
-        // Toolbar
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER);
-        addButton(toolbar, "📋", "CLIP");
-        addButton(toolbar, "😀", "EMOJI");
-        addButton(toolbar, "Hello", "SUGGEST");
-        addButton(toolbar, "Thanks", "SUGGEST");
-        addButton(toolbar, "Okay", "SUGGEST");
-        keyboard.addView(toolbar);
+        addTool(toolbar,"☰","MENU");
+        addTool(toolbar,"📋","CLIP");
+        addTool(toolbar,"😀","EMOJI");
+        addTool(toolbar,"🎨","THEME");
+        addTool(toolbar,"⚙","MENU");
+        keyboard.addView(toolbar,
+            new LinearLayout.LayoutParams(-1,42));
 
         if (emojiMode) {
-            for (String[] row : emojis) {
-                addRow(row);
-            }
+            for (String[] row : emojis) addRow(row,42);
         } else {
             String[][] selected = symbols ? numbers : letters;
 
@@ -89,131 +87,76 @@ public class KeybortIME extends InputMethodService {
                 line.setGravity(Gravity.CENTER);
 
                 for (String value : selected[r]) {
-                    String output = shift && !symbols
-                        ? value.toUpperCase() : value;
-                    addKey(line, output);
+                    addKey(line,shift && !symbols
+                        ? value.toUpperCase() : value,1,43);
                 }
 
-                if (r == 2) addKey(line, "⌫");
-                keyboard.addView(line);
+                if (r == 2) addKey(line,"⌫",1.4f,43);
+
+                keyboard.addView(line,
+                    new LinearLayout.LayoutParams(-1,49));
             }
         }
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER);
 
-        addKey(bottom, symbols ? "ABC" : "?123");
-        addKey(bottom, "⇧");
-        addKey(bottom, "SPACE");
-        addKey(bottom, "🎨");
-        addKey(bottom, "↵");
+        addKey(bottom,symbols ? "ABC" : "?123",1.4f,45);
+        addKey(bottom,",",0.8f,45);
+        addKey(bottom,"SPACE",4.2f,45);
+        addKey(bottom,".",0.8f,45);
+        addKey(bottom,"↵",1.4f,45);
 
-        keyboard.addView(bottom);
+        keyboard.addView(bottom,
+            new LinearLayout.LayoutParams(-1,51));
 
         return keyboard;
     }
 
-    private void addRow(String[] values) {
-        LinearLayout line = new LinearLayout(this);
-        line.setGravity(Gravity.CENTER);
-
-        for (String value : values) {
-            addKey(line, value);
-        }
-
-        keyboard.addView(line);
+    private GradientDrawable shape(int color,int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        d.setStroke(1,accent());
+        return d;
     }
 
-    private void addButton(
-        LinearLayout parent, String label, String action
-    ) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextSize(12);
-        button.setTextColor(txt());
-        button.setAllCaps(false);
-        button.setPadding(2,0,2,0);
+    private void addTool(LinearLayout parent,String label,String action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(17);
+        b.setTextColor(txt());
+        b.setAllCaps(false);
+        b.setPadding(0,0,0,0);
+        b.setBackground(shape(keyBg(),24));
 
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(keyBg());
-        shape.setCornerRadius(12);
-        shape.setStroke(1, accent());
-        button.setBackground(shape);
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(0,38,1);
+        p.setMargins(3,2,3,2);
+        parent.addView(b,p);
 
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(0,45,1);
-        params.setMargins(2,3,2,3);
-        parent.addView(button,params);
-
-        button.setOnClickListener(v -> {
-            if (action.equals("CLIP")) {
-                showClipboard();
-            } else if (action.equals("EMOJI")) {
+        b.setOnClickListener(v -> {
+            if (action.equals("CLIP")) showClipboard();
+            else if (action.equals("EMOJI")) {
                 emojiMode = !emojiMode;
                 setInputView(onCreateInputView());
-            } else {
-                insertText(label);
+            } else if (action.equals("THEME")) {
+                theme = (theme + 1) % 3;
+                setInputView(onCreateInputView());
             }
         });
     }
 
-    private void showClipboard() {
-        ClipboardManager manager =
-            (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-
-        if (manager == null || !manager.hasPrimaryClip()) {
-            showClipText("Clipboard empty");
-            return;
-        }
-
-        ClipData clip = manager.getPrimaryClip();
-
-        if (clip == null || clip.getItemCount() == 0) {
-            showClipText("Clipboard empty");
-            return;
-        }
-
-        CharSequence copied = clip.getItemAt(0).coerceToText(this);
-
-        if (copied == null || copied.length() == 0) {
-            showClipText("No text copied");
-        } else {
-            showClipText(copied.toString());
-        }
+    private void addRow(String[] values,int height) {
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER);
+        for (String value : values) addKey(line,value,1,height);
+        keyboard.addView(line,
+            new LinearLayout.LayoutParams(-1,height + 6));
     }
 
-    private void showClipText(String value) {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setGravity(Gravity.CENTER);
-        panel.setBackgroundColor(keyBg());
-
-        Button item = new Button(this);
-        item.setText(value.length() > 35
-            ? value.substring(0,35) + "..." : value);
-        item.setTextColor(txt());
-        item.setAllCaps(false);
-
-        panel.addView(item,
-            new LinearLayout.LayoutParams(-1,48));
-
-        item.setOnClickListener(v -> {
-            if (!value.equals("Clipboard empty")
-                && !value.equals("No text copied")) {
-                insertText(value);
-            }
-        });
-
-        if (keyboard.getChildCount() > 1
-            && "CLIP_PANEL".equals(
-                keyboard.getChildAt(1).getTag())) {
-            keyboard.removeViewAt(1);
-        }
-
-        panel.setTag("CLIP_PANEL");
-        keyboard.addView(panel,1);
-    }
-
-    private void addKey(LinearLayout parent, String value) {
+    private void addKey(LinearLayout parent,String value,
+                        float weight,int height) {
         Button key = new Button(this);
         key.setText(value.equals("SPACE") ? "English" : value);
         key.setTextColor(txt());
@@ -223,20 +166,13 @@ public class KeybortIME extends InputMethodService {
         key.setMinHeight(0);
         key.setMinimumHeight(0);
         key.setPadding(0,0,0,0);
+        key.setBackground(shape(keyBg(),13));
 
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(keyBg());
-        shape.setCornerRadius(14);
-        shape.setStroke(1,accent());
-        key.setBackground(shape);
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(0,height,weight);
+        p.setMargins(2,3,2,3);
+        parent.addView(key,p);
 
-        float weight = value.equals("SPACE") ? 3.5f : 1f;
-
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(0,50,weight);
-        params.setMargins(3,4,3,4);
-
-        parent.addView(key,params);
         key.setOnClickListener(v -> handleKey(value));
     }
 
@@ -245,8 +181,21 @@ public class KeybortIME extends InputMethodService {
         if (ic != null) ic.commitText(value,1);
     }
 
+    private void showClipboard() {
+        ClipboardManager manager =
+            (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+
+        if (manager == null || !manager.hasPrimaryClip()) return;
+
+        ClipData clip = manager.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return;
+
+        CharSequence text = clip.getItemAt(0).coerceToText(this);
+        if (text != null) insertText(text.toString());
+    }
+
     private void handleKey(String value) {
-        if (value.equals("🎨")) {
+        if (value.equals("THEME")) {
             theme = (theme + 1) % 3;
             setInputView(onCreateInputView());
             return;
@@ -256,6 +205,27 @@ public class KeybortIME extends InputMethodService {
             symbols = !symbols;
             emojiMode = false;
             setInputView(onCreateInputView());
+            return;
+        }
+
+        if (value.equals("SPACE")) {
+            insertText(" ");
+            return;
+        }
+
+        if (value.equals("," ) || value.equals(".")) {
+            insertText(value);
+            return;
+        }
+
+        if (value.equals("↵")) {
+            insertText("\n");
+            return;
+        }
+
+        if (value.equals("⌫")) {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.deleteSurroundingText(1,0);
             return;
         }
 
@@ -270,23 +240,12 @@ public class KeybortIME extends InputMethodService {
             return;
         }
 
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-
-        if (value.equals("SPACE")) {
-            ic.commitText(" ",1);
-        } else if (value.equals("⌫")) {
-            ic.deleteSurroundingText(1,0);
-        } else if (value.equals("↵")) {
-            ic.commitText("\n",1);
-        } else {
-            ic.commitText(value,1);
-
-            if (shift && !symbols) {
-                shift = false;
-                setInputView(onCreateInputView());
-            }
+        insertText(shift && !symbols ? value.toUpperCase() : value);
+        if (shift && !symbols) {
+            shift = false;
+            setInputView(onCreateInputView());
         }
     }
 }
+
 
