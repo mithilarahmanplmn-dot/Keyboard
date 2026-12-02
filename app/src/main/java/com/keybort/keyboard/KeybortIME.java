@@ -4,15 +4,18 @@ package com.keybort.keyboard;
 import android.inputmethodservice.InputMethodService;
 import android.content.ClipboardManager;
 import android.content.ClipData;
+import android.content.SharedPreferences;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Gravity;
-import android.view.ViewGroup;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 public class KeybortIME extends InputMethodService {
 
@@ -28,128 +31,34 @@ public class KeybortIME extends InputMethodService {
 
     private LinearLayout keyboard;
 
-    private final String[][] english = {
-        {"q","w","e","r","t","y","u","i","o","p"},
-        {"a","s","d","f","g","h","j","k","l"},
-        {"z","x","c","v","b","n","m"}
-    };
-
-    private final String[][] bangla = {
-        {"অ","আ","ই","ঈ","উ","ঊ","এ","ঐ","ও"},
-        {"ক","খ","গ","ঘ","ঙ","চ","ছ","জ","ঝ"},
-        {"ট","ঠ","ড","ঢ","ণ","ত","থ","দ","ন"}
-    };
-
-    private final String[][] symbolKeys = {
-        {"1","2","3","4","5","6","7","8","9","0"},
-        {"@","#","$","%","&","-","+","(",")"},
-        {"*","\"","'",":",";","!","?","/"}
-    };
-
-    private final String[][] emojis = {
-        {"😀","😂","🥰","😍","😊","😎","😭","😘"},
-        {"❤️","🔥","👍","🙏","👏","🎉","💯","✨"},
-        {"🐱","🐶","🌹","🌸","🍎","⚽","🚀","💙"}
-    };
-
-    private int dp(int value) {
-        return (int)(value *
-            getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private int bg() {
-        if (theme == 0) return Color.rgb(240,243,248);
-        if (theme == 1) return Color.rgb(30,31,36);
-        return Color.rgb(8,20,42);
-    }
-
-    private int keyBg() {
-        if (theme == 0) return Color.WHITE;
-        if (theme == 1) return Color.rgb(65,67,74);
-        return Color.rgb(23,45,75);
-    }
-
-    private int specialBg() {
-        if (theme == 0) return Color.rgb(205,218,240);
-        if (theme == 1) return Color.rgb(85,90,105);
-        return Color.rgb(0,105,180);
-    }
-
-    private int textColor() {
-        return theme == 0 ? Color.rgb(25,30,40) : Color.WHITE;
-    }
-
-    private GradientDrawable shape(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(10));
-        d.setStroke(dp(1), theme == 2
-            ? Color.rgb(35,110,180)
-            : Color.argb(35,150,150,150));
-        return d;
-    }
+    private SharedPreferences prefs;
 
     @Override
     public View onCreateInputView() {
+        prefs = getSharedPreferences("KeyboardSettings", MODE_PRIVATE);
+        loadSettings();
+
         keyboard = new LinearLayout(this);
         keyboard.setOrientation(LinearLayout.VERTICAL);
-        keyboard.setGravity(Gravity.CENTER);
-        keyboard.setPadding(dp(3),dp(4),dp(3),dp(4));
+        keyboard.setPadding(dp(5), dp(5), dp(5), dp(5));
         keyboard.setBackgroundColor(bg());
-
-        int extra = (menuOpen ? 42 : 0)
-            + (numberRow && !symbols && !emojiMode && !bengali ? 36 : 0);
-
-        keyboard.setLayoutParams(new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(keyboardHeight + extra)
-        ));
 
         createToolbar();
 
-        if (menuOpen) createMenu();
-
-        if (numberRow && !symbols && !emojiMode && !bengali) {
-            addRow(new String[]{
-                "1","2","3","4","5","6","7","8","9","0"
-            },32);
+        if (menuOpen) {
+            createMenu();
         }
 
-        String[][] rows;
+        if (numberRow) {
+            addRow(new String[]{"1","2","3","4","5","6","7","8","9","0"}, 42);
+        }
 
         if (emojiMode) {
-            rows = emojis;
+            createEmojiKeys();
         } else if (symbols) {
-            rows = symbolKeys;
-        } else if (bengali) {
-            rows = bangla;
+            createSymbolKeys();
         } else {
-            rows = english;
-        }
-
-        for (int r = 0; r < rows.length; r++) {
-            LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.CENTER);
-
-            if (r == 2 && !bengali && !symbols && !emojiMode) {
-                addKey(line,"⇧","SHIFT",1.3f,43);
-            }
-
-            for (String key : rows[r]) {
-                String label = shift && !bengali && !symbols
-                    && !emojiMode ? key.toUpperCase() : key;
-
-                addKey(line,label,key,1,43);
-            }
-
-            if (r == 2 && !emojiMode) {
-                addKey(line,"⌫","DELETE",1.3f,43);
-            }
-
-            keyboard.addView(line,
-                new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,dp(48)
-                ));
+            createLetterKeys();
         }
 
         createBottomRow();
@@ -157,232 +66,336 @@ public class KeybortIME extends InputMethodService {
         return keyboard;
     }
 
-    private void createToolbar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER);
-
-        addTool(bar,"☰","MENU");
-        addTool(bar,"😀","EMOJI");
-        addTool(bar,"📋","CLIP");
-        addTool(bar,"🌐","LANG");
-        addTool(bar,"🎨","THEME");
-
-        keyboard.addView(bar,
-            new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(42)
-            ));
+    private void loadSettings() {
+        bengali = prefs.getBoolean("keyboard_bengali", false);
+        numberRow = prefs.getBoolean("keyboard_number_row", true);
+        theme = prefs.getInt("keyboard_theme", 1);
+        keyboardHeight = prefs.getInt("keyboard_height", 280);
     }
 
-    private void addTool(
-        LinearLayout parent,String label,String action
-    ) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(18);
-        b.setTextColor(textColor());
-        b.setAllCaps(false);
-        b.setPadding(0,0,0,0);
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
-        b.setBackground(shape(keyBg()));
+    private void saveSettings() {
+        prefs.edit()
+                .putBoolean("keyboard_bengali", bengali)
+                .putBoolean("keyboard_number_row", numberRow)
+                .putInt("keyboard_theme", theme)
+                .putInt("keyboard_height", keyboardHeight)
+                .apply();
+    }
 
-        LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(0,dp(38),1);
+    private int bg() {
+        if (theme == 0) return Color.WHITE;
+        if (theme == 2) return Color.rgb(35, 35, 50);
+        return Color.rgb(30, 35, 45);
+    }
 
-        p.setMargins(dp(2),dp(2),dp(2),dp(2));
-        parent.addView(b,p);
+    private int keyBg() {
+        if (theme == 0) return Color.rgb(245, 245, 250);
+        if (theme == 2) return Color.rgb(55, 55, 75);
+        return Color.rgb(65, 72, 85);
+    }
 
-        b.setOnClickListener(v -> {
-            if (action.equals("MENU")) {
-                menuOpen = !menuOpen;
-            } else if (action.equals("EMOJI")) {
-                emojiMode = !emojiMode;
-                symbols = false;
-            } else if (action.equals("CLIP")) {
-                pasteClipboard();
-            } else if (action.equals("LANG")) {
-                bengali = !bengali;
-                symbols = false;
-                emojiMode = false;
-            } else if (action.equals("THEME")) {
-                theme = (theme + 1) % 3;
-            }
+    private int specialBg() {
+        if (theme == 0) return Color.rgb(210, 220, 240);
+        if (theme == 2) return Color.rgb(85, 95, 145);
+        return Color.rgb(75, 105, 155);
+    }
+
+    private int textColor() {
+        return theme == 0 ? Color.BLACK : Color.WHITE;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable shape(int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(7));
+        drawable.setStroke(dp(1), Color.argb(25, 255, 255, 255));
+        return drawable;
+    }
+
+    private void createToolbar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER);
+        bar.setPadding(0, 0, 0, dp(5));
+
+        addTopButton(bar, "☰", () -> {
+            menuOpen = !menuOpen;
             refresh();
         });
+
+        addTopButton(bar, "😊", () -> {
+            emojiMode = !emojiMode;
+            symbols = false;
+            refresh();
+        });
+
+        addTopButton(bar, "📋", () -> pasteClipboard());
+
+        addTopButton(bar, bengali ? "বাংলা" : "EN", () -> {
+            bengali = !bengali;
+            saveSettings();
+            refresh();
+        });
+
+        addTopButton(bar, "🎨", () -> {
+            theme = (theme + 1) % 3;
+            saveSettings();
+            refresh();
+        });
+
+        keyboard.addView(bar);
+    }
+
+    private void addTopButton(LinearLayout parent, String text, Runnable action) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(13);
+        button.setTextColor(textColor());
+        button.setAllCaps(false);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackground(shape(keyBg()));
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(0, dp(40), 1);
+        params.setMargins(dp(2), 0, dp(2), 0);
+
+        parent.addView(button, params);
+        button.setOnClickListener(v -> action.run());
     }
 
     private void createMenu() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setGravity(Gravity.CENTER);
+        addRow(new String[]{"Language", "Theme", "Clipboard", "Settings"}, 42);
 
-        addMenuButton(panel,"Height -","LOW");
-        addMenuButton(panel,"Height +","HIGH");
-        addMenuButton(panel,numberRow ? "123 ✓" : "123","NUM");
-        addMenuButton(panel,"Close","CLOSE");
+        addRow(new String[]{
+                "Number Row", "Height -", "Height +", "About"
+        }, 42);
 
-        keyboard.addView(panel,
-            new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(42)
-            ));
+        addRow(new String[]{"Close Menu"}, 42);
     }
 
-    private void addMenuButton(
-        LinearLayout parent,String label,String action
-    ) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(11);
-        b.setTextColor(textColor());
-        b.setAllCaps(false);
-        b.setPadding(0,0,0,0);
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
-        b.setBackground(shape(keyBg()));
+    private void addRow(String[] items, int height) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
 
-        LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(0,dp(36),1);
+        for (String item : items) {
+            Button button = new Button(this);
+            button.setText(item);
+            button.setTextSize(13);
+            button.setTextColor(textColor());
+            button.setAllCaps(false);
+            button.setPadding(dp(2), 0, dp(2), 0);
+            button.setBackground(shape(keyBg()));
 
-        p.setMargins(dp(2),dp(2),dp(2),dp(2));
-        parent.addView(b,p);
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(0, dp(height), 1);
+            params.setMargins(dp(2), dp(2), dp(2), dp(2));
 
-        b.setOnClickListener(v -> {
-            if (action.equals("LOW")) {
-                keyboardHeight = Math.max(230,keyboardHeight - 15);
-            } else if (action.equals("HIGH")) {
-                keyboardHeight = Math.min(380,keyboardHeight + 15);
-            } else if (action.equals("NUM")) {
-                numberRow = !numberRow;
-            } else if (action.equals("CLOSE")) {
-                menuOpen = false;
-            }
-            refresh();
-        });
-    }
-
-    private void addRow(String[] values,int height) {
-        LinearLayout line = new LinearLayout(this);
-        line.setGravity(Gravity.CENTER);
-
-        for (String value : values) {
-            addKey(line,value,value,1,height);
+            row.addView(button, params);
+            button.setOnClickListener(v -> menuAction(item));
         }
 
-        keyboard.addView(line,
-            new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(height + 4)
-            ));
+        keyboard.addView(row);
+    }
+
+    private void menuAction(String item) {
+        switch (item) {
+            case "Language":
+                bengali = !bengali;
+                saveSettings();
+                break;
+
+            case "Theme":
+                theme = (theme + 1) % 3;
+                saveSettings();
+                break;
+
+            case "Clipboard":
+                pasteClipboard();
+                return;
+
+            case "Settings":
+                try {
+                    Intent intent = new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(this, "Settings খুলতে সমস্যা হয়েছে", Toast.LENGTH_SHORT).show();
+                }
+                return;
+
+            case "Number Row":
+                numberRow = !numberRow;
+                saveSettings();
+                break;
+
+            case "Height -":
+                keyboardHeight = Math.max(200, keyboardHeight - 20);
+                saveSettings();
+                break;
+
+            case "Height +":
+                keyboardHeight = Math.min(400, keyboardHeight + 20);
+                saveSettings();
+                break;
+
+            case "About":
+                Toast.makeText(this, "Keyboard 2026", Toast.LENGTH_SHORT).show();
+                return;
+
+            case "Close Menu":
+                menuOpen = false;
+                break;
+        }
+
+        refresh();
+    }
+
+    private void createLetterKeys() {
+        if (bengali) {
+            addRow(new String[]{"অ","আ","ই","ঈ","উ","ঊ","এ","ঐ","ও","ঔ"}, 48);
+            addRow(new String[]{"ক","খ","গ","ঘ","ঙ","চ","ছ","জ","ঝ","ঞ"}, 48);
+            addRow(new String[]{"ট","ঠ","ড","ঢ","ণ","ত","থ","দ","ধ"}, 48);
+            addRow(new String[]{"ন","প","ফ","ব","ভ","ম","য","র","ল"}, 48);
+            addRow(new String[]{"শ","ষ","স","হ","ড়","ঢ়","য়","ং","ঃ"}, 48);
+        } else {
+            addRow(new String[]{"q","w","e","r","t","y","u","i","o","p"}, 48);
+            addRow(new String[]{"a","s","d","f","g","h","j","k","l"}, 48);
+            addRow(new String[]{"⇧","z","x","c","v","b","n","m","⌫"}, 48);
+        }
+    }
+
+    private void createSymbolKeys() {
+        addRow(new String[]{"1","2","3","4","5","6","7","8","9","0"}, 48);
+        addRow(new String[]{"@","#","$","%","&","-","+","(",")"}, 48);
+        addRow(new String[]{"*","\"","' ",":",";","!","?","⌫"}, 48);
+    }
+
+    private void createEmojiKeys() {
+        addRow(new String[]{"😀","😁","😂","🤣","😊","😍","🥰","😘"}, 48);
+        addRow(new String[]{"😎","😭","😡","👍","👎","❤️","🔥","🎉"}, 48);
+        addRow(new String[]{"🐱","🐶","🌹","🌸","⭐","🌙","☀️","💯"}, 48);
     }
 
     private void createBottomRow() {
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
 
-        addKey(bottom,symbols ? "ABC" : "?123",
-            "SYMBOL",1.3f,44);
-
-        addKey(bottom,",",",",0.8f,44);
-
-        addKey(bottom,bengali ? "বাংলা" : "English",
-            "SPACE",4,44);
-
-        addKey(bottom,"."," . ",0.8f,44);
-
-        addKey(bottom,"↵","ENTER",1.3f,44);
-
-        keyboard.addView(bottom,
-            new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(50)
-            ));
-    }
-
-    private void addKey(
-        LinearLayout parent,String label,
-        String value,float weight,int height
-    ) {
-        Button key = new Button(this);
-
-        key.setText(label);
-        key.setTextColor(textColor());
-        key.setTextSize(weight > 3 ? 13 : 17);
-        key.setAllCaps(false);
-        key.setTypeface(Typeface.DEFAULT_BOLD);
-        key.setMinHeight(0);
-        key.setMinimumHeight(0);
-        key.setMinWidth(0);
-        key.setMinimumWidth(0);
-        key.setPadding(0,0,0,0);
-
-        boolean special = value.equals("SPACE")
-            || value.equals("ENTER")
-            || value.equals("SYMBOL")
-            || value.equals("DELETE")
-            || value.equals("SHIFT");
-
-        key.setBackground(shape(
-            special ? specialBg() : keyBg()
-        ));
-
-        LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(0,dp(height),weight);
-
-        p.setMargins(dp(2),dp(2),dp(2),dp(2));
-        parent.addView(key,p);
-
-        key.setOnClickListener(v -> handleKey(value));
-    }
-
-    private void insert(String value) {
-        InputConnection ic = getCurrentInputConnection();
-
-        if (ic != null) {
-            ic.commitText(value,1);
-        }
-    }
-
-    private void pasteClipboard() {
-        ClipboardManager manager =
-            (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-
-        if (manager == null || !manager.hasPrimaryClip()) return;
-
-        ClipData clip = manager.getPrimaryClip();
-
-        if (clip == null || clip.getItemCount() == 0) return;
-
-        CharSequence copied =
-            clip.getItemAt(0).coerceToText(this);
-
-        if (copied != null) {
-            insert(copied.toString());
-        }
-    }
-
-    private void handleKey(String value) {
-        if (value.equals("SPACE")) {
-            insert(" ");
-        } else if (value.equals("ENTER")) {
-            insert("\n");
-        } else if (value.equals(",")) {
-            insert(",");
-        } else if (value.trim().equals(".")) {
-            insert(".");
-        } else if (value.equals("DELETE")) {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.deleteSurroundingText(1,0);
-        } else if (value.equals("SHIFT")) {
-            shift = !shift;
-            refresh();
-        } else if (value.equals("SYMBOL")) {
+        addBottomButton(row, "?123", 1, () -> {
             symbols = !symbols;
             emojiMode = false;
             refresh();
-        } else {
-            insert(value);
+        });
 
-            if (shift && !bengali && !symbols && !emojiMode) {
-                shift = false;
-                refresh();
+        addBottomButton(row, ",", 1, () -> insertText(","));
+
+        addBottomButton(row, "English / বাংলা", 4, () -> {
+            bengali = !bengali;
+            saveSettings();
+            refresh();
+        });
+
+        addBottomButton(row, ".", 1, () -> insertText("."));
+
+        addBottomButton(row, "↵", 1, () -> insertText("\n"));
+
+        keyboard.addView(row);
+    }
+
+    private void addBottomButton(
+            LinearLayout row, String text, int weight, Runnable action) {
+
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(13);
+        button.setTextColor(textColor());
+        button.setAllCaps(false);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackground(shape(specialBg()));
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(0, dp(45), weight);
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
+
+        row.addView(button, params);
+        button.setOnClickListener(v -> action.run());
+    }
+
+    private void addKey(LinearLayout row, String text, int weight) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(18);
+        button.setTypeface(Typeface.DEFAULT);
+        button.setTextColor(textColor());
+        button.setAllCaps(false);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackground(shape(keyBg()));
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(0, dp(48), weight);
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
+
+        row.addView(button, params);
+        button.setOnClickListener(v -> handleKey(text));
+    }
+
+    private void insertText(String text) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            ic.commitText(text, 1);
+        }
+    }
+
+    private void handleKey(String key) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+
+        if (key.equals("⇧")) {
+            shift = !shift;
+            refresh();
+            return;
+        }
+
+        if (key.equals("⌫")) {
+            ic.deleteSurroundingText(1, 0);
+            return;
+        }
+
+        if (emojiMode) {
+            insertText(key);
+            return;
+        }
+
+        if (shift && !bengali && key.length() == 1) {
+            key = key.toUpperCase();
+            shift = false;
+        }
+
+        insertText(key);
+    }
+
+    private void pasteClipboard() {
+        try {
+            ClipboardManager clipboard =
+                    (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+
+            if (clipboard != null && clipboard.hasPrimaryClip()) {
+                ClipData clip = clipboard.getPrimaryClip();
+
+                if (clip != null && clip.getItemCount() > 0) {
+                    CharSequence text = clip.getItemAt(0).coerceToText(this);
+                    if (text != null) insertText(text.toString());
+                }
+            } else {
+                Toast.makeText(this, "Clipboard খালি", Toast.LENGTH_SHORT).show();
             }
+        } catch (Exception e) {
+            Toast.makeText(this, "Clipboard ব্যবহার করা যায়নি", Toast.LENGTH_SHORT).show();
         }
     }
 
