@@ -1,3 +1,4 @@
+
 package com.keybort.keyboard;
 
 import android.inputmethodservice.InputMethodService;
@@ -12,27 +13,71 @@ import android.widget.LinearLayout;
 
 public class KeybortIME extends InputMethodService {
 
-    LinearLayout keyboard;
-    String[] rows = {
-        "qwertyuiop",
-        "asdfghjkl",
-        "zxcvbnm"
+    private LinearLayout keyboard;
+    private boolean shift = false;
+    private boolean symbols = false;
+    private int theme = 0;
+
+    private final String[][] letters = {
+        {"q","w","e","r","t","y","u","i","o","p"},
+        {"a","s","d","f","g","h","j","k","l"},
+        {"z","x","c","v","b","n","m"}
     };
+
+    private final String[][] numbers = {
+        {"1","2","3","4","5","6","7","8","9","0"},
+        {"@","#","$","%","&","-","+","(",")"},
+        {"*","\"","' ",":",";","!","?","/"}
+    };
+
+    private int backgroundColor() {
+        if (theme == 0) return Color.WHITE;
+        if (theme == 1) return Color.rgb(18,18,18);
+        return Color.rgb(5,10,25);
+    }
+
+    private int keyColor() {
+        if (theme == 0) return Color.rgb(235,238,243);
+        if (theme == 1) return Color.rgb(48,48,48);
+        return Color.rgb(20,31,55);
+    }
+
+    private int textColor() {
+        return theme == 0 ? Color.BLACK : Color.WHITE;
+    }
+
+    private int accentColor() {
+        if (theme == 0) return Color.rgb(100,120,150);
+        if (theme == 1) return Color.GRAY;
+        return Color.rgb(0,170,255);
+    }
 
     @Override
     public View onCreateInputView() {
         keyboard = new LinearLayout(this);
         keyboard.setOrientation(LinearLayout.VERTICAL);
-        keyboard.setPadding(5, 8, 5, 8);
-        keyboard.setBackgroundColor(Color.rgb(8, 12, 25));
+        keyboard.setPadding(5,8,5,8);
+        keyboard.setBackgroundColor(backgroundColor());
 
-        for (String row : rows) {
+        String[][] selected = symbols ? numbers : letters;
+
+        for (int r = 0; r < selected.length; r++) {
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.CENTER);
             line.setOrientation(LinearLayout.HORIZONTAL);
 
-            for (char letter : row.toCharArray()) {
-                addKey(line, String.valueOf(letter));
+            for (String value : selected[r]) {
+                String output = value;
+
+                if (!symbols && shift) {
+                    output = value.toUpperCase();
+                }
+
+                addKey(line, output);
+            }
+
+            if (r == 2 && !symbols) {
+                addKey(line, "⌫");
             }
 
             keyboard.addView(line);
@@ -41,10 +86,10 @@ public class KeybortIME extends InputMethodService {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER);
 
-        addKey(bottom, "?123");
-        addKey(bottom, "EN");
+        addKey(bottom, symbols ? "ABC" : "?123");
+        addKey(bottom, "⇧");
         addKey(bottom, "SPACE");
-        addKey(bottom, "⌫");
+        addKey(bottom, "🎨");
         addKey(bottom, "↵");
 
         keyboard.addView(bottom);
@@ -54,39 +99,73 @@ public class KeybortIME extends InputMethodService {
 
     private void addKey(LinearLayout parent, String value) {
         Button key = new Button(this);
-        key.setText(value);
-        key.setTextColor(Color.WHITE);
-        key.setTextSize(17);
+
+        String label = value;
+        if (value.equals("SPACE")) label = "English";
+        if (value.equals("?123")) label = "?123";
+
+        key.setText(label);
+        key.setTextColor(textColor());
+        key.setTextSize(value.equals("SPACE") ? 13 : 17);
         key.setAllCaps(false);
         key.setTypeface(Typeface.DEFAULT_BOLD);
+        key.setMinHeight(0);
+        key.setMinimumHeight(0);
+        key.setPadding(0,0,0,0);
 
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.rgb(20, 31, 55));
+        shape.setColor(keyColor());
         shape.setCornerRadius(14);
-        shape.setStroke(2, Color.rgb(0, 150, 255));
-
+        shape.setStroke(1, accentColor());
         key.setBackground(shape);
 
+        float weight = value.equals("SPACE") ? 3.5f : 1f;
+
         LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(0, 52, 1);
+            new LinearLayout.LayoutParams(0, 50, weight);
 
-        params.setMargins(3, 4, 3, 4);
-
+        params.setMargins(3,4,3,4);
         parent.addView(key, params);
 
-        key.setOnClickListener(v -> {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic == null) return;
+        key.setOnClickListener(v -> handleKey(value));
+    }
 
-            if (value.equals("SPACE")) {
-                ic.commitText(" ", 1);
-            } else if (value.equals("⌫")) {
-                ic.deleteSurroundingText(1, 0);
-            } else if (value.equals("↵")) {
-                ic.commitText("\n", 1);
-            } else if (value.length() == 1) {
-                ic.commitText(value, 1);
+    private void handleKey(String value) {
+        if (value.equals("🎨")) {
+            theme = (theme + 1) % 3;
+            setInputView(onCreateInputView());
+            return;
+        }
+
+        if (value.equals("?123") || value.equals("ABC")) {
+            symbols = !symbols;
+            setInputView(onCreateInputView());
+            return;
+        }
+
+        if (value.equals("⇧")) {
+            shift = !shift;
+            setInputView(onCreateInputView());
+            return;
+        }
+
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+
+        if (value.equals("SPACE")) {
+            ic.commitText(" ",1);
+        } else if (value.equals("⌫")) {
+            ic.deleteSurroundingText(1,0);
+        } else if (value.equals("↵")) {
+            ic.commitText("\n",1);
+        } else {
+            ic.commitText(value,1);
+
+            if (shift && !symbols) {
+                shift = false;
+                setInputView(onCreateInputView());
             }
-        });
+        }
     }
 }
+
