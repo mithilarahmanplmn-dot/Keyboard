@@ -13,6 +13,8 @@ import android.view.inputmethod.InputConnection;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
 
 public class KeybortIME extends InputMethodService {
 
@@ -25,7 +27,10 @@ public class KeybortIME extends InputMethodService {
 
     private int theme = 1;
     private int keyboardHeight = 280;
+
     private LinearLayout keyboard;
+    private LinearLayout suggestionRow;
+    private StringBuilder typedWord = new StringBuilder();
 
     @Override
     public View onCreateInputView() {
@@ -43,6 +48,8 @@ public class KeybortIME extends InputMethodService {
             return keyboard;
         }
 
+        createSuggestionBar();
+
         if (numberRow) {
             addKeyRow(new String[]{
                 "1","2","3","4","5","6","7","8","9","0"
@@ -58,6 +65,8 @@ public class KeybortIME extends InputMethodService {
         }
 
         createBottomRow();
+        updateSuggestions();
+
         return keyboard;
     }
 
@@ -100,11 +109,13 @@ public class KeybortIME extends InputMethodService {
         row.setGravity(Gravity.CENTER);
 
         addToolbarButton(row, "☰", () -> {
+            commitTyped();
             menuOpen = !menuOpen;
             refresh();
         });
 
         addToolbarButton(row, "😊", () -> {
+            commitTyped();
             emojiMode = !emojiMode;
             symbols = false;
             refresh();
@@ -113,6 +124,7 @@ public class KeybortIME extends InputMethodService {
         addToolbarButton(row, "CLIP", this::pasteClipboard);
 
         addToolbarButton(row, bengali ? "বাংলা" : "EN", () -> {
+            commitTyped();
             bengali = !bengali;
             saveSettings();
             refresh();
@@ -145,6 +157,105 @@ public class KeybortIME extends InputMethodService {
         b.setOnClickListener(v -> action.run());
     }
 
+    private void createSuggestionBar() {
+        suggestionRow = new LinearLayout(this);
+        suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
+        suggestionRow.setGravity(Gravity.CENTER);
+
+        keyboard.addView(suggestionRow);
+    }
+
+    private void updateSuggestions() {
+        if (suggestionRow == null) return;
+
+        suggestionRow.removeAllViews();
+
+        List<String> words = getSuggestions(
+            typedWord.toString()
+        );
+
+        for (String word : words) {
+            Button b = new Button(this);
+            b.setText(word);
+            b.setTextSize(14);
+            b.setTextColor(textColor());
+            b.setAllCaps(false);
+            b.setBackgroundColor(Color.TRANSPARENT);
+
+            LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(0, dp(42), 1);
+
+            suggestionRow.addView(b, p);
+
+            b.setOnClickListener(v -> selectSuggestion(word));
+        }
+    }
+
+    private List<String> getSuggestions(String prefix) {
+        List<String> result = new ArrayList<>();
+
+        if (prefix.length() == 0) {
+            result.add("Suggestions");
+            result.add("😊");
+            result.add("⚙");
+            return result;
+        }
+
+        String[] english = {
+            "hello", "help", "here", "hey", "her",
+            "he", "good", "great", "going", "get",
+            "thanks", "thank", "the", "this", "that",
+            "what", "when", "where", "welcome",
+            "you", "your", "yes", "yeah",
+            "love", "like", "life", "look"
+        };
+
+        String[] bangla = {
+            "আমি", "আমার", "আমরা", "আপনি",
+            "আছে", "আসো", "আজ", "আচ্ছা",
+            "কি", "কী", "কেন", "কথা",
+            "করো", "করে", "করছি", "কেমন",
+            "তুমি", "তোমার", "তোমরা",
+            "ভালো", "ভাল", "ভাই", "বাংলা",
+            "হবে", "হ্যাঁ", "হ্যালো",
+            "ধন্যবাদ", "অনেক", "একটা"
+        };
+
+        String[] dictionary = bengali ? bangla : english;
+
+        for (String word : dictionary) {
+            if (word.startsWith(prefix)) {
+                result.add(word);
+                if (result.size() == 3) break;
+            }
+        }
+
+        if (result.isEmpty()) {
+            result.add(prefix);
+        }
+
+        return result;
+    }
+
+    private void selectSuggestion(String word) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+
+        ic.commitText(word, 1);
+        typedWord.setLength(0);
+        updateSuggestions();
+    }
+
+    private void commitTyped() {
+        InputConnection ic = getCurrentInputConnection();
+
+        if (ic != null && typedWord.length() > 0) {
+            ic.commitText(typedWord.toString(), 1);
+        }
+
+        typedWord.setLength(0);
+    }
+
     private void addKeyRow(String[] items, int height) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
@@ -160,12 +271,17 @@ public class KeybortIME extends InputMethodService {
 
             LinearLayout.LayoutParams p =
                 new LinearLayout.LayoutParams(0, dp(height), 1);
+
             p.setMargins(dp(2), dp(2), dp(2), dp(2));
 
             row.addView(b, p);
+
             b.setOnClickListener(v -> {
-                if (menuOpen) menuAction(item);
-                else handleKey(item);
+                if (menuOpen) {
+                    menuAction(item);
+                } else {
+                    handleKey(item);
+                }
             });
         }
 
@@ -177,25 +293,32 @@ public class KeybortIME extends InputMethodService {
             addKeyRow(new String[]{
                 "অ","আ","ই","ঈ","উ","ঊ","এ","ঐ","ও","ঔ"
             }, 48);
+
             addKeyRow(new String[]{
                 "ক","খ","গ","ঘ","ঙ","চ","ছ","জ","ঝ","ঞ"
             }, 48);
+
             addKeyRow(new String[]{
                 "ট","ঠ","ড","ঢ","ণ","ত","থ","দ","ধ"
             }, 48);
+
             addKeyRow(new String[]{
                 "ন","প","ফ","ব","ভ","ম","য","র","ল"
             }, 48);
+
             addKeyRow(new String[]{
                 "শ","ষ","স","হ","ড়","ঢ়","য়","ং","ঃ"
             }, 48);
+
         } else {
             addKeyRow(new String[]{
                 "q","w","e","r","t","y","u","i","o","p"
             }, 48);
+
             addKeyRow(new String[]{
                 "a","s","d","f","g","h","j","k","l"
             }, 48);
+
             addKeyRow(new String[]{
                 "⇧","z","x","c","v","b","n","m","⌫"
             }, 48);
@@ -206,9 +329,11 @@ public class KeybortIME extends InputMethodService {
         addKeyRow(new String[]{
             "1","2","3","4","5","6","7","8","9","0"
         }, 48);
+
         addKeyRow(new String[]{
             "@","#","$","%","&","-","+","(",")"
         }, 48);
+
         addKeyRow(new String[]{
             "*","\"","'",":",";","!","?","⌫"
         }, 48);
@@ -218,9 +343,11 @@ public class KeybortIME extends InputMethodService {
         addKeyRow(new String[]{
             "😀","😁","😂","🤣","😊","😍","🥰","😘"
         }, 48);
+
         addKeyRow(new String[]{
             "😎","🤔","😭","😡","👍","👎","❤️","🔥"
         }, 48);
+
         addKeyRow(new String[]{
             "🎉","🌹","🌸","⭐","🌙","☀️","🙏","💯"
         }, 48);
@@ -231,16 +358,25 @@ public class KeybortIME extends InputMethodService {
         row.setGravity(Gravity.CENTER);
 
         addBottomButton(row, "?123", 1, () -> {
+            commitTyped();
             symbols = !symbols;
             emojiMode = false;
             refresh();
         });
 
         addBottomButton(row, ",", 1, () -> insertText(","));
-        addBottomButton(row, "English / বাংলা", 4,
-            () -> insertText(" "));
+
+        addBottomButton(row, "English / বাংলা", 4, () -> {
+            commitTyped();
+            insertText(" ");
+        });
+
         addBottomButton(row, ".", 1, () -> insertText("."));
-        addBottomButton(row, "↵", 1, () -> insertText("\n"));
+
+        addBottomButton(row, "↵", 1, () -> {
+            commitTyped();
+            insertText("\n");
+        });
 
         keyboard.addView(row);
     }
@@ -257,6 +393,7 @@ public class KeybortIME extends InputMethodService {
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(0, dp(48), weight);
+
         p.setMargins(dp(2), dp(2), dp(2), dp(2));
 
         row.addView(b, p);
@@ -278,33 +415,41 @@ public class KeybortIME extends InputMethodService {
                 Toast.makeText(this, "Keyboard Settings",
                     Toast.LENGTH_SHORT).show();
                 break;
+
             case "Language":
                 bengali = !bengali;
                 saveSettings();
                 break;
+
             case "Themes":
                 theme = (theme + 1) % 3;
                 saveSettings();
                 break;
+
             case "Clipboard":
                 pasteClipboard();
                 break;
+
             case "Number Row":
                 numberRow = !numberRow;
                 saveSettings();
                 break;
+
             case "Height -":
                 keyboardHeight = Math.max(220, keyboardHeight - 20);
                 saveSettings();
                 break;
+
             case "Height +":
                 keyboardHeight = Math.min(380, keyboardHeight + 20);
                 saveSettings();
                 break;
+
             case "Close":
                 menuOpen = false;
                 break;
         }
+
         refresh();
     }
 
@@ -319,7 +464,21 @@ public class KeybortIME extends InputMethodService {
         }
 
         if (key.equals("⌫")) {
-            ic.deleteSurroundingText(1, 0);
+            if (typedWord.length() > 0) {
+                int end = typedWord.length();
+                int start = typedWord.offsetByCodePoints(end, -1);
+                typedWord.delete(start, end);
+                ic.setComposingText(typedWord.toString(), 1);
+                updateSuggestions();
+            } else {
+                ic.deleteSurroundingText(1, 0);
+            }
+            return;
+        }
+
+        if (emojiMode || symbols) {
+            commitTyped();
+            ic.commitText(key, 1);
             return;
         }
 
@@ -328,12 +487,18 @@ public class KeybortIME extends InputMethodService {
             shift = false;
         }
 
-        ic.commitText(key, 1);
+        typedWord.append(key);
+        ic.setComposingText(typedWord.toString(), 1);
+        updateSuggestions();
     }
 
     private void insertText(String value) {
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(value, 1);
+
+        if (ic != null) {
+            commitTyped();
+            ic.commitText(value, 1);
+        }
     }
 
     private void pasteClipboard() {
@@ -342,9 +507,11 @@ public class KeybortIME extends InputMethodService {
 
         if (cm != null && cm.hasPrimaryClip()) {
             ClipData clip = cm.getPrimaryClip();
+
             if (clip != null && clip.getItemCount() > 0) {
                 CharSequence value =
                     clip.getItemAt(0).coerceToText(this);
+
                 if (value != null) insertText(value.toString());
             }
         }
