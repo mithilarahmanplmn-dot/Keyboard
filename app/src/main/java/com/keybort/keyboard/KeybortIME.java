@@ -1,4 +1,4 @@
-ackage com.keybort.keyboard;
+package com.keybort.keyboard;
 
 import android.inputmethodservice.InputMethodService;
 import android.content.ClipboardManager;
@@ -288,7 +288,5 @@ public class KeybortIME extends InputMethodService {
             }
         }
     }
-}
-
 }
 
