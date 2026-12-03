@@ -1,6 +1,9 @@
 package com.keybort.keyboard;
 
 import android.os.Build;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.view.HapticFeedbackConstants;
 
 import android.content.IntentFilter;
 
@@ -32,6 +35,13 @@ public class KeybortIME extends InputMethodService {
     private boolean emojiMode = false;
     private boolean menuOpen = false;
     private boolean numberRow = true;
+    private boolean autoCorrection = true;
+    private boolean suggestionsEnabled = true;
+    private boolean voiceEnabled = true;
+    private boolean emojiEnabled = true;
+    private boolean keySoundEnabled = false;
+    private boolean keyVibrationEnabled = false;
+    private ToneGenerator toneGenerator;
     private int theme = 1;
     private int bengaliScale = 100;
     private int emojiCategory = 0;
@@ -103,12 +113,40 @@ public class KeybortIME extends InputMethodService {
         }
     }
 
+    private void performKeyFeedback(View view) {
+        if (keyVibrationEnabled) {
+            view.performHapticFeedback(
+                HapticFeedbackConstants.VIRTUAL_KEY
+            );
+        }
+
+        if (keySoundEnabled) {
+            try {
+                if (toneGenerator == null) {
+                    toneGenerator = new ToneGenerator(
+                        AudioManager.STREAM_SYSTEM, 35
+                    );
+                }
+                toneGenerator.startTone(
+                    ToneGenerator.TONE_PROP_BEEP, 35
+                );
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     @Override
     public void onDestroy() {
         try {
             unregisterReceiver(voiceReceiver);
         } catch (Exception ignored) {
         }
+
+        if (toneGenerator != null) {
+            toneGenerator.release();
+            toneGenerator = null;
+        }
+
         super.onDestroy();
     }
 
@@ -191,15 +229,19 @@ public class KeybortIME extends InputMethodService {
             refresh();
         });
 
-        toolbar(row, "😊", () -> {
-            emojiMode = !emojiMode;
-            symbols = false;
-            refresh();
-        });
+        if (emojiEnabled) {
+            toolbar(row, "😊", () -> {
+                emojiMode = !emojiMode;
+                symbols = false;
+                refresh();
+            });
+        }
 
         toolbar(row, "CLIP", this::pasteClipboard);
 
-        toolbar(row, "🎙", this::startVoiceInput);
+        if (voiceEnabled) {
+            toolbar(row, "🎙", this::startVoiceInput);
+        }
 
         toolbar(row, bengali ? "বাংলা" : "EN", () -> {
             bengali = !bengali;
@@ -252,8 +294,12 @@ public class KeybortIME extends InputMethodService {
 
             row.addView(b, p);
             b.setOnClickListener(v -> {
-                if (menuOpen) menuAction(item);
-                else handleKey(item);
+                if (menuOpen) {
+                    menuAction(item);
+                } else {
+                    performKeyFeedback(b);
+                    handleKey(item);
+                }
             });
         }
 
@@ -350,6 +396,12 @@ public class KeybortIME extends InputMethodService {
         if (suggestionRow == null) return;
         suggestionRow.removeAllViews();
 
+        if (!suggestionsEnabled) {
+            suggestionRow.setVisibility(View.GONE);
+            return;
+        }
+        suggestionRow.setVisibility(View.VISIBLE);
+
         String[] dictionary = bengali ? bengaliWords : englishWords;
         String prefix = typedWord.toLowerCase(Locale.ROOT);
         int count = 0;
@@ -360,6 +412,23 @@ public class KeybortIME extends InputMethodService {
                     addSuggestion(word);
                     count++;
                     if (count >= 3) break;
+                }
+            }
+        }
+
+        SharedPreferences prefs =
+            getSharedPreferences("KeyboardSettings", MODE_PRIVATE);
+
+        java.util.Set<String> personalWords =
+            prefs.getStringSet("personal_dictionary",
+                java.util.Collections.emptySet());
+
+        if (!prefix.isEmpty() && personalWords != null) {
+            for (String word : personalWords) {
+                if (word.toLowerCase(Locale.ROOT).startsWith(prefix)
+                    && count < 3) {
+                    addSuggestion(word);
+                    count++;
                 }
             }
         }
@@ -527,7 +596,8 @@ public class KeybortIME extends InputMethodService {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
 
-        if (value.equals(" ") && !typedWord.isEmpty() && !bengali) {
+        if (value.equals(" ") && !typedWord.isEmpty()
+            && !bengali && autoCorrection) {
             String corrected = correctWord(typedWord);
 
             if (!corrected.equals(typedWord)) {
@@ -549,6 +619,12 @@ public class KeybortIME extends InputMethodService {
 
 
     private void startVoiceInput() {
+        if (!voiceEnabled) {
+            Toast.makeText(this, "Voice Typing বন্ধ আছে",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         Intent intent = new Intent(this, VoiceActivity.class);
         intent.putExtra("language", bengali ? "bn-BD" : "en-US");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -587,6 +663,12 @@ public class KeybortIME extends InputMethodService {
         numberRow = p.getBoolean("keyboard_number_row", true);
         theme = p.getInt("keyboard_theme", 1);
         bengaliScale = p.getInt("bengali_keyboard_scale", 100);
+        autoCorrection = p.getBoolean("auto_correct", true);
+        suggestionsEnabled = p.getBoolean("suggestions_enabled", true);
+        voiceEnabled = p.getBoolean("voice_enabled", true);
+        emojiEnabled = p.getBoolean("emoji_enabled", true);
+        keySoundEnabled = p.getBoolean("key_sound", false);
+        keyVibrationEnabled = p.getBoolean("key_vibration", false);
     }
 
     private void saveSettings() {

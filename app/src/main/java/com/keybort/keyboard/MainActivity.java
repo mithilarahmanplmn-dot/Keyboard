@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.provider.Settings;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -202,12 +203,35 @@ public class MainActivity extends Activity {
                 showPreferencesDialog();
             } else if (title.equals("About")) {
                 showAbout();
-            } else {
+            } else if (title.equals("Text Correction")) {
+                showToggleDialog("Text Correction",
+                    new String[]{"Auto Correction","Suggestions"},
+                    new String[]{"auto_correct","suggestions_enabled"}, true);
+            } else if (title.equals("Voice Typing")) {
+                showToggleDialog("Voice Typing",
+                    new String[]{"Enable Voice Typing"},
+                    new String[]{"voice_enabled"}, true);
+            } else if (title.equals("Emoji, GIF & Stickers")) {
+                showToggleDialog("Emoji Settings",
+                    new String[]{"Enable Emoji"},
+                    new String[]{"emoji_enabled"}, true);
+            } else if (title.equals("Advanced")) {
+                showToggleDialog("Advanced Settings",
+                    new String[]{"Key Sound","Key Vibration"},
+                    new String[]{"key_sound","key_vibration"}, false);
+            } else if (title.equals("Dictionary")) {
+                showDictionary();
+            } else if (title.equals("Search")) {
+                showSearchDialog();
+            } else if (title.equals("Clipboard")) {
+                showClipboardInfo();
+            } else if (title.equals("Privacy")) {
+                showPrivacyInfo();
+            } else if (title.equals("Glide Typing")) {
                 new AlertDialog.Builder(this)
-                    .setTitle(title)
-                    .setMessage("এই সেটিংটি পরের ধাপে কার্যকরভাবে যুক্ত করা হবে।")
-                    .setPositiveButton("OK",null)
-                    .show();
+                    .setTitle("Glide Typing")
+                    .setMessage("Swipe typing is not implemented yet.")
+                    .setPositiveButton("OK",null).show();
             }
         });
 
@@ -328,6 +352,88 @@ public class MainActivity extends Activity {
                 ).show();
             })
             .setNegativeButton("Close",null)
+            .show();
+    }
+
+
+    private void showToggleDialog(
+        String title, String[] labels, String[] keys, boolean defaultValue
+    ) {
+        boolean[] checked = new boolean[keys.length];
+
+        for (int i = 0; i < keys.length; i++) {
+            checked[i] = prefs.getBoolean(keys[i], defaultValue);
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMultiChoiceItems(labels, checked, (dialog, which, value) -> {
+                prefs.edit().putBoolean(keys[which], value).apply();
+            })
+            .setPositiveButton("Done", null)
+            .show();
+    }
+
+    private void showDictionary() {
+        EditText input = new EditText(this);
+        input.setHint("নিজের শব্দ লিখুন");
+
+        new AlertDialog.Builder(this)
+            .setTitle("Personal Dictionary")
+            .setMessage("নতুন শব্দ যোগ করুন")
+            .setView(input)
+            .setPositiveButton("Save", (dialog, which) -> {
+                String word = input.getText().toString().trim();
+                if (!word.isEmpty()) {
+                    java.util.Set<String> words = new java.util.HashSet<>(
+                        prefs.getStringSet("personal_dictionary",
+                            new java.util.HashSet<>())
+                    );
+                    words.add(word);
+                    prefs.edit()
+                        .putStringSet("personal_dictionary", words)
+                        .apply();
+                    Toast.makeText(this, "শব্দ সংরক্ষণ হয়েছে",
+                        Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showSearchDialog() {
+        EditText input = new EditText(this);
+        input.setHint("কী খুঁজতে চান?");
+
+        new AlertDialog.Builder(this)
+            .setTitle("Web Search")
+            .setView(input)
+            .setPositiveButton("Search", (dialog, which) -> {
+                String query = input.getText().toString().trim();
+                if (!query.isEmpty()) {
+                    Intent intent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://www.google.com/search?q="
+                            + Uri.encode(query)));
+                    startActivity(intent);
+                }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showClipboardInfo() {
+        new AlertDialog.Builder(this)
+            .setTitle("Clipboard")
+            .setMessage("Keybort বর্তমানে Android-এর System Clipboard থেকে লেখা Paste করতে পারে। আলাদা Clipboard History এখনো তৈরি হয়নি।")
+            .setPositiveButton("OK", null)
+            .show();
+    }
+
+    private void showPrivacyInfo() {
+        new AlertDialog.Builder(this)
+            .setTitle("Privacy")
+            .setMessage("Keybort-এর Personal Dictionary ও Settings তোমার ডিভাইসের স্থানীয় SharedPreferences-এ রাখা হয়। Voice Typing Android-এর Speech Recognition পরিষেবার ওপর নির্ভর করে।")
+            .setPositiveButton("OK", null)
             .show();
     }
 
