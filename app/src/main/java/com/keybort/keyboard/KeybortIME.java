@@ -1,5 +1,15 @@
 package com.keybort.keyboard;
 
+import android.os.Build;
+
+import android.content.IntentFilter;
+
+import android.content.Intent;
+
+import android.content.Context;
+
+import android.content.BroadcastReceiver;
+
 import android.inputmethodservice.InputMethodService;
 import android.content.SharedPreferences;
 import android.content.ClipboardManager;
@@ -28,6 +38,20 @@ public class KeybortIME extends InputMethodService {
     private LinearLayout keyboard;
     private LinearLayout suggestionRow;
     private String typedWord = "";
+
+    private final BroadcastReceiver voiceReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String text = intent.getStringExtra("text");
+            InputConnection ic = getCurrentInputConnection();
+
+            if (ic != null && text != null && !text.trim().isEmpty()) {
+                ic.commitText(text, 1);
+                typedWord = "";
+            }
+        }
+    };
+
 
     private final String[] englishWords = {
         "hello","help","happy","how","home","good","great",
@@ -64,6 +88,31 @@ public class KeybortIME extends InputMethodService {
     };
 
     @Override
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+
+        IntentFilter filter =
+            new IntentFilter("com.keybort.keyboard.VOICE_RESULT");
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(voiceReceiver, filter,
+                Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(voiceReceiver, filter);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        try {
+            unregisterReceiver(voiceReceiver);
+        } catch (Exception ignored) {
+        }
+        super.onDestroy();
+    }
+
     public View onCreateInputView() {
         loadSettings();
 
@@ -150,6 +199,8 @@ public class KeybortIME extends InputMethodService {
         });
 
         toolbar(row, "CLIP", this::pasteClipboard);
+
+        toolbar(row, "🎙", this::startVoiceInput);
 
         toolbar(row, bengali ? "বাংলা" : "EN", () -> {
             bengali = !bengali;
@@ -495,6 +546,20 @@ public class KeybortIME extends InputMethodService {
         ic.commitText(value, 1);
         typedWord = "";
         updateSuggestions();
+    }
+
+
+    private void startVoiceInput() {
+        Intent intent = new Intent(this, VoiceActivity.class);
+        intent.putExtra("language", bengali ? "bn-BD" : "en-US");
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Voice চালু করা যায়নি",
+                Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void pasteClipboard() {

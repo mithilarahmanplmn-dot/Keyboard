@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
     <application
         android:allowBackup="false"
-        android:label="Keyboard"
+        android:label="Keybort 2026"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
@@ -14,9 +16,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".VoiceActivity"
+            android:exported="false"/>
+
         <service
             android:name=".KeybortIME"
-            android:label="Keyboard"
+            android:label="Keybort 2026"
             android:permission="android.permission.BIND_INPUT_METHOD"
             android:exported="true">
             <intent-filter>
