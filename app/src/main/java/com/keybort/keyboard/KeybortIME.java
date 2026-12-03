@@ -88,8 +88,6 @@ public class KeybortIME extends InputMethodService {
     };
 
     @Override
-
-    @Override
     public void onCreate() {
         super.onCreate();
 
