@@ -78,161 +78,71 @@ public class MainActivity extends Activity {
         }
     }
 
+
     private void showHome() {
-
-        int bg = dark ? Color.rgb(18,22,32) :
-            Color.rgb(244,246,250);
-
-        int card = dark ? Color.rgb(35,41,53) : Color.WHITE;
-
-        int fg = dark ? Color.WHITE :
-            Color.rgb(30,38,52);
-
-        int muted = dark ? Color.LTGRAY :
-            Color.rgb(105,115,130);
+        int fg = Color.rgb(32,33,36);
+        int muted = Color.rgb(100,105,115);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20),dp(22),dp(20),dp(20));
-        root.setBackgroundColor(bg);
+        root.setBackgroundColor(Color.WHITE);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(25),dp(20),dp(25));
 
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = text("Settings",27,fg);
+        heading.setTypeface(null,Typeface.BOLD);
+        content.addView(heading);
 
-        TextView logo = text("⌨",32,blue);
-        logo.setGravity(Gravity.CENTER);
-        logo.setBackground(shape(
-            dark ? Color.rgb(37,65,105) :
-            Color.rgb(222,235,255),18
-        ));
+        TextView subtitle = text("Keybort 2026",14,muted);
+        subtitle.setPadding(0,dp(5),0,dp(20));
+        content.addView(subtitle);
 
-        header.addView(logo,new LinearLayout.LayoutParams(
-            dp(58),dp(58)
-        ));
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        brand.setPadding(dp(12),0,0,0);
-
-        TextView title = text("Keyboard 2026",22,fg);
-        title.setTypeface(null,Typeface.BOLD);
-
-        TextView subtitle = text("SMART KEYBOARD",11,muted);
-
-        brand.addView(title);
-        brand.addView(subtitle);
-
-        header.addView(brand,new LinearLayout.LayoutParams(
-            0,dp(60),1
-        ));
-
-        content.addView(header);
-
-        TextView welcome = text("Welcome!",28,fg);
-        welcome.setTypeface(null,Typeface.BOLD);
-        welcome.setPadding(0,dp(30),0,dp(3));
-
-        content.addView(welcome);
-
-        content.addView(text(
-            "Your keyboard, your style.",14,muted
-        ));
-
-        LinearLayout setup = new LinearLayout(this);
-        setup.setOrientation(LinearLayout.VERTICAL);
-        setup.setPadding(dp(16),dp(16),dp(16),dp(16));
-        setup.setBackground(shape(card,20));
-
-        LinearLayout.LayoutParams setupParams =
-            new LinearLayout.LayoutParams(-1,-2);
-
-        setupParams.setMargins(0,dp(25),0,dp(20));
-
-        TextView setupTitle = text("Keyboard Setup",18,fg);
-        setupTitle.setTypeface(null,Typeface.BOLD);
-
-        setup.addView(setupTitle);
+        TextView setup = text("Keyboard setup",16,fg);
+        setup.setTypeface(null,Typeface.BOLD);
+        content.addView(setup);
 
         Button enable = makeButton(
-            "ENABLE KEYBOARD",blue,Color.WHITE
+            "ENABLE KEYBOARD",Color.rgb(26,115,232),Color.WHITE
         );
-
         enable.setOnClickListener(v -> openKeyboardSettings());
-        setup.addView(enable);
+        content.addView(enable);
 
         Button select = makeButton(
-            "SELECT KEYBOARD",
-            dark ? Color.rgb(55,75,105) :
-            Color.rgb(225,237,255),
-            dark ? Color.WHITE : blue
+            "SELECT KEYBOARD",Color.rgb(232,240,254),
+            Color.rgb(26,115,232)
         );
-
         select.setOnClickListener(v -> selectKeyboard());
-        setup.addView(select);
+        content.addView(select);
 
-        content.addView(setup,setupParams);
-
-        TextView section = text(
-            "Personalize your keyboard",18,fg
-        );
-
+        TextView section = text("Keyboard settings",16,fg);
         section.setTypeface(null,Typeface.BOLD);
-        section.setPadding(0,dp(5),0,dp(12));
-
+        section.setPadding(0,dp(25),0,dp(10));
         content.addView(section);
 
-        addOption(content,"🌐","Languages",
-            "Choose keyboard language",card,fg,muted);
+        addOption(content,"🌐","Languages","Languages and layouts",Color.WHITE,fg,muted);
+        addOption(content,"⚙","Preferences","Number row and keyboard size",Color.WHITE,fg,muted);
+        addOption(content,"🎨","Themes","Colors and appearance",Color.WHITE,fg,muted);
+        addOption(content,"✍","Text Correction","Suggestions and auto correction",Color.WHITE,fg,muted);
+        addOption(content,"↔","Glide Typing","Gesture typing settings",Color.WHITE,fg,muted);
+        addOption(content,"🎙","Voice Typing","Voice input settings",Color.WHITE,fg,muted);
+        addOption(content,"📋","Clipboard","Clipboard settings",Color.WHITE,fg,muted);
+        addOption(content,"😀","Emoji, GIF & Stickers","Emoji and sticker settings",Color.WHITE,fg,muted);
+        addOption(content,"📖","Dictionary","Personal dictionary",Color.WHITE,fg,muted);
+        addOption(content,"🔎","Search","Keyboard search settings",Color.WHITE,fg,muted);
+        addOption(content,"⚡","Advanced","Sound and vibration settings",Color.WHITE,fg,muted);
+        addOption(content,"🔒","Privacy","Privacy and data settings",Color.WHITE,fg,muted);
+        addOption(content,"ⓘ","About","Version and app information",Color.WHITE,fg,muted);
 
-        addOption(content,"🎨","Themes",
-            "Customize keyboard appearance",card,fg,muted);
-
-        addOption(content,"⚙","Preferences",
-            "Number row and keyboard height",card,fg,muted);
-
-        addOption(content,"ⓘ","About Keyboard",
-            "Keyboard 2026 information",card,fg,muted);
-
-        Button appearance = makeButton(
-            dark ? "LIGHT MODE" : "DARK MODE",card,fg
-        );
-
-        appearance.setOnClickListener(v -> {
-            dark = !dark;
-
-            prefs.edit()
-                .putBoolean("home_dark",dark)
-                .apply();
-
-            showHome();
-        });
-
-        LinearLayout.LayoutParams ap =
-            new LinearLayout.LayoutParams(-1,dp(50));
-
-        ap.setMargins(0,dp(18),0,dp(10));
-
-        content.addView(appearance,ap);
-
-        TextView footer = text(
-            "KEYBOARD 2026  •  VERSION 1.0",11,muted
-        );
-
+        TextView footer = text("KEYBORT 2026 • VERSION 1.0",11,muted);
         footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0,dp(15),0,dp(10));
-
+        footer.setPadding(0,dp(25),0,dp(15));
         content.addView(footer);
 
         scroll.addView(content);
-
         root.addView(scroll,new LinearLayout.LayoutParams(-1,-1));
-
         setContentView(root);
     }
 
@@ -260,61 +170,52 @@ public class MainActivity extends Activity {
         return b;
     }
 
+
     private void addOption(
         LinearLayout parent,String icon,String title,
         String subtitle,int card,int fg,int muted
     ) {
-
         LinearLayout row = new LinearLayout(this);
-
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(13),dp(10),dp(13),dp(10));
-        row.setBackground(shape(card,15));
+        row.setPadding(dp(5),dp(8),dp(5),dp(8));
+        row.setBackgroundColor(Color.WHITE);
 
-        LinearLayout.LayoutParams rp =
-            new LinearLayout.LayoutParams(-1,dp(76));
-
-        rp.setMargins(0,0,0,dp(9));
-
-        TextView symbol = text(icon,23,blue);
+        TextView symbol = text(icon,23,Color.rgb(95,99,104));
         symbol.setGravity(Gravity.CENTER);
-
-        row.addView(symbol,new LinearLayout.LayoutParams(
-            dp(42),dp(45)
-        ));
+        row.addView(symbol,new LinearLayout.LayoutParams(dp(45),dp(48)));
 
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
-        labels.setPadding(dp(10),0,0,0);
-
-        TextView name = text(title,15,fg);
-        name.setTypeface(null,Typeface.BOLD);
-
-        TextView detail = text(subtitle,11,muted);
-
-        labels.addView(name);
-        labels.addView(detail);
+        labels.setPadding(dp(12),0,0,0);
+        labels.addView(text(title,15,fg));
+        labels.addView(text(subtitle,12,muted));
 
         row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         row.addView(text("›",25,muted));
 
         row.setOnClickListener(v -> {
-
             if (title.equals("Languages")) {
                 showLanguageDialog();
-
             } else if (title.equals("Themes")) {
                 showThemeDialog();
-
             } else if (title.equals("Preferences")) {
                 showPreferencesDialog();
-
-            } else {
+            } else if (title.equals("About")) {
                 showAbout();
+            } else {
+                new AlertDialog.Builder(this)
+                    .setTitle(title)
+                    .setMessage("এই সেটিংটি পরের ধাপে কার্যকরভাবে যুক্ত করা হবে।")
+                    .setPositiveButton("OK",null)
+                    .show();
             }
         });
 
-        parent.addView(row,rp);
+        parent.addView(row,new LinearLayout.LayoutParams(-1,dp(68)));
+
+        TextView divider = new TextView(this);
+        divider.setBackgroundColor(Color.rgb(235,235,235));
+        parent.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
     }
 
     private void showLanguageDialog() {

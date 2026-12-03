@@ -33,6 +33,7 @@ public class KeybortIME extends InputMethodService {
     private boolean menuOpen = false;
     private boolean numberRow = true;
     private int theme = 1;
+    private int bengaliScale = 100;
     private int emojiCategory = 0;
 
     private LinearLayout keyboard;
@@ -239,14 +240,14 @@ public class KeybortIME extends InputMethodService {
         for (String item : items) {
             Button b = new Button(this);
             b.setText(item);
-            b.setTextSize(17);
+            b.setTextSize(bengali ? 17f * bengaliScale / 100f : 17f);
             b.setTextColor(textColor());
             b.setAllCaps(false);
             b.setPadding(0, 0, 0, 0);
             b.setBackground(shape(keyBg()));
 
             LinearLayout.LayoutParams p =
-                new LinearLayout.LayoutParams(0, dp(48), 1);
+                new LinearLayout.LayoutParams(0, dp(bengali ? 48 * bengaliScale / 100 : 48), 1);
             p.setMargins(dp(2), dp(2), dp(2), dp(2));
 
             row.addView(b, p);
@@ -585,6 +586,7 @@ public class KeybortIME extends InputMethodService {
         bengali = p.getBoolean("keyboard_bengali", false);
         numberRow = p.getBoolean("keyboard_number_row", true);
         theme = p.getInt("keyboard_theme", 1);
+        bengaliScale = p.getInt("bengali_keyboard_scale", 100);
     }
 
     private void saveSettings() {
